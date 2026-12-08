@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Screen Awareness</string>
+    <string name="accessibility_service_label">Screen Awareness Context Tracker</string>
+    <string name="accessibility_service_description">Membaca konteks domain di Brave Browser dan judul video/Shorts di YouTube saja untuk evaluasi kesadaran digital pribadi. Aplikasi lain diabaikan sepenuhnya.</string>
+</resources>
