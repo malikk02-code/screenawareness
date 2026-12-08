@@ -12,6 +12,7 @@ val localProps = Properties().apply {
     if (file.exists()) file.inputStream().use { load(it) }
 }
 val defaultGeminiApiKey = localProps.getProperty("GEMINI_API_KEY", "")
+val defaultNotionToken = localProps.getProperty("NOTION_TOKEN", "")
 val defaultDailySummaryDbId = localProps.getProperty("NOTION_DAILY_SUMMARY_DB_ID", "")
 val defaultActivityLogDbId = localProps.getProperty("NOTION_ACTIVITY_LOG_DB_ID", "")
 
@@ -28,6 +29,7 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "DEFAULT_GEMINI_API_KEY", "\"$defaultGeminiApiKey\"")
+        buildConfigField("String", "DEFAULT_NOTION_TOKEN", "\"$defaultNotionToken\"")
         buildConfigField("String", "DEFAULT_DAILY_SUMMARY_DB_ID", "\"$defaultDailySummaryDbId\"")
         buildConfigField("String", "DEFAULT_ACTIVITY_LOG_DB_ID", "\"$defaultActivityLogDbId\"")
     }
