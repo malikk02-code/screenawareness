@@ -53,11 +53,13 @@ class SettingsRepository(private val context: Context) {
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { prefs ->
         val storedGemini = CryptoHelper.decrypt(prefs[Keys.GEMINI_API_KEY].orEmpty())
+        val storedDailyDb = prefs[Keys.DAILY_SUMMARY_DB_ID].orEmpty()
+        val storedActivityDb = prefs[Keys.ACTIVITY_LOG_DB_ID].orEmpty()
         AppSettings(
             geminiApiKey = storedGemini.ifBlank { BuildConfig.DEFAULT_GEMINI_API_KEY },
             notionToken = CryptoHelper.decrypt(prefs[Keys.NOTION_TOKEN].orEmpty()),
-            dailySummaryDbId = prefs[Keys.DAILY_SUMMARY_DB_ID].orEmpty(),
-            activityLogDbId = prefs[Keys.ACTIVITY_LOG_DB_ID].orEmpty(),
+            dailySummaryDbId = storedDailyDb.ifBlank { BuildConfig.DEFAULT_DAILY_SUMMARY_DB_ID },
+            activityLogDbId = storedActivityDb.ifBlank { BuildConfig.DEFAULT_ACTIVITY_LOG_DB_ID },
             syncHour = prefs[Keys.SYNC_HOUR] ?: 23,
             syncMinute = prefs[Keys.SYNC_MINUTE] ?: 55
         )

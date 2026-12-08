@@ -60,6 +60,7 @@ import com.personal.awareness.service.DailyUsageSnapshot
 import com.personal.awareness.service.PermissionHelper
 import com.personal.awareness.service.PermissionStatus
 import com.personal.awareness.service.UsageStatsCollector
+import com.personal.awareness.worker.DailySyncOrchestrator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -73,8 +74,8 @@ fun DashboardScreen(
     logDao: LogDao,
     settingsRepository: SettingsRepository,
     geminiApiService: GeminiApiService,
+    syncOrchestrator: DailySyncOrchestrator,
     onShowMessage: (String) -> Unit,
-    onManualSyncClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -88,6 +89,7 @@ fun DashboardScreen(
     }
     var isRefreshing by remember { mutableStateOf(false) }
     var isAnalyzing by remember { mutableStateOf(false) }
+    var isSyncing by remember { mutableStateOf(false) }
     var aiEvaluation by remember { mutableStateOf<DailyEvaluationResult?>(null) }
 
     val contextLogs by logDao.observeContextLogsForDate(todayString)
@@ -105,7 +107,7 @@ fun DashboardScreen(
     }
 
     fun runAiPreview() {
-        if (isAnalyzing) return
+        if (isAnalyzing || isSyncing) return
         scope.launch {
             isAnalyzing = true
             val settings = settingsRepository.getSettings()
@@ -121,6 +123,21 @@ fun DashboardScreen(
                 onShowMessage(err.message ?: "Gagal memanggil Gemini API")
             }
             isAnalyzing = false
+        }
+    }
+
+    fun runManualSync() {
+        if (isSyncing || isAnalyzing) return
+        scope.launch {
+            isSyncing = true
+            val result = syncOrchestrator.executeSync(LocalDate.now())
+            result.onSuccess { outcome ->
+                aiEvaluation = outcome.evaluation
+                onShowMessage("Berhasil sync ke Notion (${outcome.activityCount} aktivitas, Skor ${outcome.evaluation.summary.awarenessScore}/10)")
+            }.onFailure { err ->
+                onShowMessage(err.message ?: "Gagal sync ke Notion")
+            }
+            isSyncing = false
         }
     }
 
@@ -170,8 +187,9 @@ fun DashboardScreen(
                 snapshot = snapshot,
                 latestSync = latestSync,
                 isAnalyzing = isAnalyzing,
+                isSyncing = isSyncing,
                 onAnalyzeAiClick = { runAiPreview() },
-                onManualSyncClick = onManualSyncClick
+                onManualSyncClick = { runManualSync() }
             )
         }
 
@@ -361,6 +379,7 @@ private fun TodaySummaryCard(
     snapshot: DailyUsageSnapshot,
     latestSync: SyncRecordEntity?,
     isAnalyzing: Boolean,
+    isSyncing: Boolean,
     onAnalyzeAiClick: () -> Unit,
     onManualSyncClick: () -> Unit
 ) {
@@ -403,7 +422,7 @@ private fun TodaySummaryCard(
 
             OutlinedButton(
                 onClick = onAnalyzeAiClick,
-                enabled = !isAnalyzing,
+                enabled = !isAnalyzing && !isSyncing,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 if (isAnalyzing) {
@@ -426,15 +445,26 @@ private fun TodaySummaryCard(
 
             Button(
                 onClick = onManualSyncClick,
+                enabled = !isSyncing && !isAnalyzing,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(
-                    imageVector = Icons.Default.CloudUpload,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Sync ke Notion Sekarang")
+                if (isSyncing) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Menyinkronkan ke Notion...")
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.CloudUpload,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Sync ke Notion Sekarang")
+                }
             }
         }
     }

@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun SettingsScreen(
     settingsRepository: SettingsRepository,
-    onSaved: (String) -> Unit,
+    onSaved: (hour: Int, minute: Int, message: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val savedSettings by settingsRepository.settingsFlow.collectAsState(initial = AppSettings())
@@ -188,7 +188,11 @@ fun SettingsScreen(
                             syncMinute = minute
                         )
                     )
-                    onSaved("Pengaturan tersimpan (Auto-sync %02d:%02d)".format(hour, minute))
+                    onSaved(
+                        hour,
+                        minute,
+                        "Pengaturan tersimpan (Auto-sync %02d:%02d)".format(hour, minute)
+                    )
                 }
             },
             modifier = Modifier.fillMaxWidth()

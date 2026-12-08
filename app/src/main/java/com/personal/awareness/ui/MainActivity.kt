@@ -27,7 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.personal.awareness.AwarenessApp
 import com.personal.awareness.ui.theme.ScreenAwarenessTheme
+import com.personal.awareness.worker.SyncScheduler
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 private enum class NavTab(val label: String, val icon: ImageVector) {
     DASHBOARD("Dashboard", Icons.Default.Dashboard),
@@ -83,22 +85,32 @@ private fun AwarenessMainScaffold(app: AwarenessApp) {
                 logDao = app.database.logDao(),
                 settingsRepository = app.settingsRepository,
                 geminiApiService = app.geminiApiService,
+                syncOrchestrator = app.syncOrchestrator,
                 onShowMessage = { msg -> showMessage(msg) },
-                onManualSyncClick = {
-                    showMessage("Notion Sync & WorkManager otomatis akan aktif di Phase 4.")
-                },
                 modifier = Modifier.padding(innerPadding)
             )
             NavTab.HISTORY -> HistoryScreen(
                 logDao = app.database.logDao(),
                 onRetrySync = { date ->
-                    showMessage("Retry sync untuk $date akan aktif di Phase 4.")
+                    scope.launch {
+                        showMessage("Mencoba sync ulang untuk $date...")
+                        val parsedDate = runCatching { LocalDate.parse(date) }.getOrElse { LocalDate.now() }
+                        val result = app.syncOrchestrator.executeSync(parsedDate)
+                        result.onSuccess { outcome ->
+                            showMessage("Sync ulang $date berhasil (${outcome.activityCount} aktivitas)")
+                        }.onFailure { err ->
+                            showMessage("Gagal sync ulang: ${err.message}")
+                        }
+                    }
                 },
                 modifier = Modifier.padding(innerPadding)
             )
             NavTab.SETTINGS -> SettingsScreen(
                 settingsRepository = app.settingsRepository,
-                onSaved = { msg -> showMessage(msg) },
+                onSaved = { hour, minute, msg ->
+                    SyncScheduler.scheduleDailySync(app, hour, minute)
+                    showMessage(msg)
+                },
                 modifier = Modifier.padding(innerPadding)
             )
         }
